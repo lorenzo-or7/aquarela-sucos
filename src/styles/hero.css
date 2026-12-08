@@ -1,0 +1,281 @@
+/* ===================================================================
+   Hero — ateliê de sabores.
+   Geometria única com o palco 3D (lib/stageGeometry): o quadro de design
+   1440×900 (celular 390×844) é escalado por --k e centrado; --bx/--by são o
+   centro da garrafa a partir do centro do quadro, --bh a altura dela.
+   Camadas: slides de fundo (z 1) → canvas fixo da garrafa (z 5) →
+   frutas frontais (z 6) → interface (z 8). A .hero não cria contexto de
+   empilhamento, para o canvas fixo intercalar entre as camadas.
+   =================================================================== */
+.hero {
+  --fx: 720; --fy: 450;
+  position: relative;
+  height: 100vh; height: 100svh;
+  min-height: 620px;
+  overflow: clip;
+  color: var(--ink);
+  background: var(--cream);
+  touch-action: pan-y;
+}
+.hero-stage, .hero-front { position: absolute; inset: 0; pointer-events: none; }
+.hero-stage { z-index: 1; }
+.hero-front { z-index: var(--z-over-stage); }
+.hero:not(.is-ready) .hero-stage,
+.hero:not(.is-ready) .hero-front,
+.hero:not(.is-ready) .hero-ui { visibility: hidden; }
+
+.hero-slide, .hero-front-slide { position: absolute; inset: 0; visibility: hidden; overflow: hidden; contain: layout paint; }
+.hero-slide.is-on, .hero-front-slide.is-on { visibility: visible; }
+.hero-slide.is-entering { z-index: 2; }
+.hero-slide.is-leaving { z-index: 1; }
+
+/* papel tingido pelo sabor + luz suave de ateliê atrás da garrafa */
+.hero-bg {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(42% 52% at calc(50% + var(--bx, 148px)) calc(50% + var(--by, 28px)), color-mix(in srgb, var(--paper) 70%, transparent), transparent 72%),
+    var(--f-bg);
+}
+/* florescimento: a nova cor se espalha a partir da garrafa, com borda orgânica de aguada */
+.hero-bloom {
+  position: absolute; width: 120vmax; aspect-ratio: 1;
+  left: calc(50% + var(--bx, 148px) - 60vmax);
+  top: calc(50% + var(--by, 28px) - 60vmax);
+  background:
+    radial-gradient(42% 42% at 50% 50%, color-mix(in srgb, var(--paper) 55%, var(--f-bg)), var(--f-bg) 70%);
+  -webkit-mask: var(--bloom) center / contain no-repeat; mask: var(--bloom) center / contain no-repeat;
+  opacity: 0; transform: scale(0.06);
+  will-change: transform;
+}
+/* manchas de pigmento: multiplicadas sobre o papel, como aguada que seca */
+.hero-slide .stain {
+  position: absolute;
+  --ux: calc(var(--k, 1) * 1px);
+  width: calc(var(--w) * var(--ux)); aspect-ratio: 1;
+  left: calc(50% + (var(--cx) - var(--fx) - var(--w) / 2) * var(--ux));
+  top: calc(50% + (var(--cy) - var(--fy) - var(--w) / 2) * var(--ux));
+  opacity: var(--op);
+  /* a cor e a máscara ficam no ::before: o GSAP anima escala/opacidade do elemento sem apagar o giro */
+  background: none; -webkit-mask: none; mask: none;
+}
+.hero-slide .stain::before {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--tint) 78%, var(--paper)), var(--tint) 78%);
+  -webkit-mask: var(--mask) center / contain no-repeat; mask: var(--mask) center / contain no-repeat;
+  rotate: var(--rot);
+}
+
+/* frutas: coordenadas do quadro de design */
+.hero-pieces { position: absolute; inset: 0; }
+.piece {
+  --ux: calc(var(--k, 1) * 1px);
+  position: absolute;
+  left: calc(50% + (var(--cx) - var(--fx)) * var(--ux));
+  top: calc(50% + (var(--cy) - var(--fy)) * var(--ux));
+  width: calc(var(--w) * var(--ux));
+  translate: -50% -50%;
+  rotate: var(--rot);
+}
+.piece__mv { display: block; }
+.piece__img { width: 100%; height: auto; max-width: none; }
+.is-on .piece__img { animation: bob var(--bob, 6s) ease-in-out var(--bob-delay, 0s) infinite alternate; }
+.piece--back .piece__img { filter: saturate(0.92); }
+.piece--fg { opacity: 0.94; }
+@keyframes bob { from { transform: translateY(-1.6%) rotate(-1.6deg); } to { transform: translateY(1.8%) rotate(1.8deg); } }
+
+/* sombra e garrafa 2D (sem WebGL / contexto perdido) */
+.hero-shadow {
+  position: absolute;
+  left: calc(50% + var(--bx, 148px)); top: calc(50% + var(--by, 28px) + var(--bh, 640px) * 0.47);
+  width: calc(var(--bh, 640px) * 0.46); height: calc(var(--bh, 640px) * 0.06);
+  translate: -50% -50%;
+  background: radial-gradient(closest-side, rgba(30, 33, 79, 0.3), rgba(30, 33, 79, 0.08) 60%, transparent);
+}
+html.stage-3d .hero-shadow { display: none; }
+.hero-bottle-2d {
+  position: absolute;
+  /* centrado por left/top (o GSAP reescreve transform/translate durante a troca) */
+  left: calc(50% + var(--bx, 148px) - var(--bh, 640px) * var(--bottle-aspect, 0.4) / 2);
+  top: calc(50% + var(--by, 28px) - var(--bh, 640px) / 2);
+  height: var(--bh, 640px); width: calc(var(--bh, 640px) * var(--bottle-aspect, 0.4)); max-width: none;
+  filter: drop-shadow(0 26px 30px rgba(30, 33, 79, 0.16));
+}
+html.stage-3d .hero-bottle-2d { visibility: hidden; }
+html:not(.stage-3d):not(.stage-2d) .hero-bottle-2d { opacity: 0; }
+/* grão de papel: ladrilho estático (sem blend nem filtro SVG por quadro) */
+.hero-grain { position: absolute; inset: 0; opacity: 0.55; background: var(--paper-tex) 0 0 / 512px 512px; }
+
+/* ---------------------------------------------------------- interface */
+.hero-ui {
+  position: absolute; inset: 0; z-index: var(--z-ui);
+  display: grid;
+  grid-template-columns: minmax(0, min(36vw, 560px)) 1fr;
+  grid-template-rows: 1fr auto;
+  column-gap: var(--s-6);
+  padding: calc(var(--nav-h) + var(--s-4)) var(--gutter) var(--s-5);
+  pointer-events: none;
+}
+.hero-ui > * { pointer-events: auto; }
+.hero-copy { grid-column: 1; grid-row: 1; align-self: center; display: grid; justify-items: start; padding-top: var(--s-4); }
+.hero-motto {
+  position: relative; display: inline-block;
+  font-family: var(--font-display); font-size: clamp(1.05rem, 0.9rem + 0.45vw, 1.35rem); line-height: 1.2;
+  color: var(--ink); padding: 0 0.15em;
+  isolation: isolate;
+}
+/* pincelada amanteigada sob a frase de abertura */
+.hero-motto::after {
+  content: ''; position: absolute; z-index: -1; left: -0.4em; right: -0.5em; bottom: -0.05em; height: 0.62em;
+  background: var(--butter); border-radius: 40% 60% 45% 55% / 60% 40% 60% 40%; rotate: -1.2deg; opacity: 0.9;
+}
+.hero-copy__stack { display: grid; margin-top: clamp(var(--s-4), 3vh, var(--s-6)); width: 100%; }
+.hero-flavor { grid-area: 1 / 1; visibility: hidden; }
+.hero-flavor.is-on { visibility: visible; }
+.hero-flavor__no {
+  display: flex; align-items: center; gap: 10px;
+  font-size: var(--fs-xs); font-weight: 600; letter-spacing: var(--caps); text-transform: uppercase; color: var(--ink-2);
+}
+.hero-flavor__no span { font-variant-numeric: tabular-nums; color: var(--ink); }
+.hero-flavor__no::before { content: ''; width: 22px; height: 1.5px; background: currentColor; opacity: 0.6; }
+.hero-flavor__title {
+  margin-top: 0.12em;
+  font-family: var(--font-display); font-size: var(--t-size, 120px); line-height: 0.94; letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.hero-flavor__title .ln { display: block; overflow: hidden; padding: 0.02em 0.04em 0.1em 0; margin-bottom: -0.08em; }
+.hero-flavor__title .ln > span { display: block; }
+.hero-flavor__title .ln:nth-child(2) { color: var(--navy-2); }
+.hero-flavor__tasting { margin-top: var(--s-4); display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: var(--fs-lg); color: var(--ink); }
+.hero-flavor__tasting::before { content: ''; flex: none; width: 14px; height: 14px; border-radius: 50% 42% 55% 48%; background: linear-gradient(135deg, var(--pig-a), var(--pig-b)); }
+.hero-flavor__line { margin-top: var(--s-2); max-width: 38ch; color: var(--ink-2); line-height: 1.6; }
+.hero-cta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-5); margin-top: clamp(var(--s-5), 4vh, var(--s-6)); }
+
+/* paleta do artista: seis amostras de tinta = seis sabores. A amostra é uma mancha real de aguada
+   (textura swatch-N tingida por CSS); a ativa cresce e ganha a pincelada azul que marca o autoplay.
+   Sem backdrop-filter: a paleta fica sobre o canvas animado e o desfoque seria refeito a cada quadro. */
+.hero-palette {
+  grid-column: 2; grid-row: 2; justify-self: end; align-self: end;
+  display: grid; gap: 6px;
+  padding: var(--s-3) var(--s-4) 10px;
+  border-radius: 28px 24px 30px 22px / 24px 30px 22px 28px;
+  background: color-mix(in srgb, var(--paper) 94%, var(--f-bg, var(--cream)));
+  box-shadow: inset 0 0 0 1px rgba(30, 33, 79, 0.07), 0 14px 34px -12px rgba(30, 33, 79, 0.18);
+}
+.palette-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); padding-inline: 6px; }
+.palette-count { font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.1em; font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.palette-count b { color: var(--ink); font-weight: 700; }
+.palette-ctrl { display: flex; gap: 4px; }
+.palette-ctrl .ctrl { width: 40px; height: 40px; }
+.pans { display: grid; grid-template-columns: repeat(6, 64px); }
+.pan {
+  position: relative; display: grid; grid-template-rows: 56px auto 10px; justify-items: center; align-items: center;
+  padding: 4px 0 0; border-radius: var(--r-md); color: var(--ink-3);
+  -webkit-tap-highlight-color: transparent;
+}
+.pan__paint {
+  display: block; width: 60px; height: 60px;
+  background: radial-gradient(60% 60% at 42% 40%, var(--sw-a), color-mix(in srgb, var(--sw-a) 55%, var(--sw-b)) 70%, var(--sw-b));
+  -webkit-mask: var(--mask) center / contain no-repeat; mask: var(--mask) center / contain no-repeat;
+  transform: rotate(var(--tilt)) scale(0.8);
+  opacity: 0.9;
+  transition: transform 520ms var(--ease-out), opacity 320ms var(--ease-ui);
+}
+.pan:hover .pan__paint { transform: rotate(calc(var(--tilt) + 10deg)) scale(0.9); opacity: 1; }
+.pan:active .pan__paint { transform: rotate(var(--tilt)) scale(0.84); transition-duration: 120ms; }
+.pan.is-active .pan__paint { transform: rotate(var(--tilt)) scale(1.06); opacity: 1; }
+.pan__name { margin-top: 2px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; line-height: 1.2; white-space: nowrap; transition: color var(--t-fast); }
+.pan:hover .pan__name, .pan.is-active .pan__name { color: var(--ink); }
+/* pincelada de progresso: máscara de pincel seco, preenchida por scaleX (compositor) */
+.pan__stroke { position: relative; width: 40px; height: 7px; margin-top: 2px; }
+.pan__prog {
+  position: absolute; inset: 0; background: var(--navy);
+  -webkit-mask: var(--stroke-tex) center / 100% 100% no-repeat; mask: var(--stroke-tex) center / 100% 100% no-repeat;
+  transform-origin: left center;
+}
+.pan__prog.is-running { transform: scaleX(0); animation: panFill var(--autoplay, 7500ms) linear forwards; }
+@keyframes panFill { to { transform: scaleX(1); } }
+.pan:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+
+.hero-scroll {
+  grid-column: 1; grid-row: 2; align-self: end; justify-self: start;
+  display: inline-flex; align-items: center; gap: 10px; min-height: 44px;
+  font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.08em; color: var(--ink-2);
+}
+.hero-scroll svg { animation: nudge 2.4s var(--ease-ui) infinite; }
+.hero-scroll:hover { color: var(--ink); }
+@keyframes nudge { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(4px); } }
+
+/* ---------------------------------------------------------- tablet */
+@media (max-width: 1100px) and (min-width: 760px) {
+  .hero-ui { grid-template-columns: minmax(0, 42vw) 1fr; }
+  .hero-flavor__line { display: none; }
+  .piece--desktop.piece--fg { display: none; }
+  .pans { grid-template-columns: repeat(6, 54px); }
+  .pan { grid-template-rows: 54px 10px; }
+  .pan__paint { width: 54px; height: 54px; }
+  .pan__name { display: none; }
+}
+/* notebooks baixos (1366×768): composição mais compacta */
+@media (max-height: 800px) and (min-width: 760px) {
+  .hero-flavor__line { font-size: var(--fs-sm); }
+  .hero-copy__stack { margin-top: var(--s-3); }
+  .hero-cta { margin-top: var(--s-4); }
+  .hero-palette { padding: var(--s-2) var(--s-3); }
+}
+
+/* ---------------------------------------------------------- celular: composição própria */
+@media (max-width: 759px) {
+  .hero { --fx: 195; --fy: 422; min-height: 600px; }
+  .hero-slide .stain {
+    width: calc(var(--mw) * var(--ux));
+    left: calc(50% + (var(--mcx) - var(--fx) - var(--mw) / 2) * var(--ux));
+    top: calc(50% + (var(--mcy) - var(--fy) - var(--mw) / 2) * var(--ux));
+  }
+  .piece {
+    left: calc(50% + (var(--mcx) - var(--fx)) * var(--ux));
+    top: calc(50% + (var(--mcy) - var(--fy)) * var(--ux));
+    width: calc(var(--mw) * var(--ux));
+  }
+  .piece--desktop { display: none; }
+  .hero-bg { background: radial-gradient(70% 40% at 50% 57%, color-mix(in srgb, var(--paper) 70%, transparent), transparent 75%), var(--f-bg); }
+  .hero-ui {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto 1fr auto auto;
+    padding: calc(var(--nav-h) + var(--s-2)) var(--gutter) max(var(--s-3), env(safe-area-inset-bottom));
+    row-gap: var(--s-3);
+  }
+  .hero-copy { display: contents; }
+  .hero-motto { grid-row: 1; justify-self: start; }
+  .hero-copy__stack { grid-row: 2; }
+  .hero-motto { font-size: 1rem; }
+  .hero-copy__stack { margin-top: var(--s-2); }
+  .hero-flavor__no { font-size: 10.5px; }
+  .hero-flavor__title { line-height: 0.92; }
+  .hero-flavor__tasting { margin-top: var(--s-2); font-size: var(--fs-sm); }
+  .hero-flavor__tasting::before { width: 11px; height: 11px; }
+  .hero-flavor__line { display: none; }
+  .hero-cta { grid-row: 4; margin-top: 0; justify-content: space-between; gap: var(--s-2); position: relative; z-index: 1; }
+  .hero-cta .btn { min-height: 46px; }
+  .hero-palette { grid-column: 1; grid-row: 5; justify-self: stretch; padding: var(--s-2) var(--s-2) 6px; border-radius: 20px; }
+  .pans { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .pan { grid-template-rows: 46px auto 10px; }
+  .pan__paint { width: 50px; height: 50px; }
+  .pan__stroke { width: 32px; }
+  .pan__name { font-size: 10px; }
+  .palette-ctrl .ctrl { width: 40px; height: 40px; }
+  .hero-scroll { display: none; }
+}
+@media (max-width: 479px) {
+  .hero-cta .btn-link { display: none; }
+  .hero-cta .btn { width: 100%; }
+}
+@media (max-width: 359px) {
+  .pan { grid-template-rows: 44px 10px; }
+  .pan__paint { width: 42px; height: 42px; }
+  .pan__name { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .piece__img, .hero-scroll svg, .pan__prog { animation: none !important; }
+  .pan__prog.is-running { transform: none; }
+}

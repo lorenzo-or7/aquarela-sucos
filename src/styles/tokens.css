@@ -1,0 +1,95 @@
+/* ===================================================================
+   AQUARELA — tokens
+   Papel creme, tinta azul-marinho do logotipo, pigmentos pastel e um
+   filete dourado (a tampa). Calistoga para títulos, DM Sans para o resto.
+   Textos secundários calibrados para contraste AA sobre creme e areia.
+   =================================================================== */
+:root {
+  /* marca (prompt mestre) */
+  --navy: #1E214F;
+  --navy-2: #3A427A;
+  --navy-900: #15173A;
+  --cream: #F6F1E8;
+  --sand: #EEE6D8;
+  --peach: #F3D5C6;
+  --butter: #F4E3A3;
+  --sage: #C9D8B6;
+  --lavender: #DCC8E5;
+  --gold: #C9A55A;
+
+  /* derivados */
+  --paper: #FBF8F2;          /* papel mais claro: campos, painéis */
+  --sand-2: #E4D9C6;         /* areia profunda: poços, trilhos */
+  --gold-ink: #7A5C1F;       /* dourado de texto: AA sobre creme */
+  --ink: var(--navy);
+  --ink-2: #474B74;          /* ~7.5:1 sobre creme */
+  --ink-3: #5D618A;          /* ~5.6:1 sobre creme */
+  --line: rgba(30, 33, 79, 0.12);
+  --line-2: rgba(30, 33, 79, 0.24);
+  --on-navy: #F6F1E8;
+  --on-navy-2: rgba(246, 241, 232, 0.78);
+  --line-navy: rgba(246, 241, 232, 0.16);
+
+  --ok: #2E6A47;
+  --error: #A3322A;
+  --focus: var(--navy-2);
+
+  /* tipografia */
+  --font-display: 'Calistoga', 'Cooper Black', Georgia, serif;
+  --font-ui: 'DM Sans Variable', 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: clamp(1.2rem, 1.05rem + 0.5vw, 1.45rem);
+  --fs-d-md: clamp(1.85rem, 1.3rem + 2vw, 2.9rem);
+  --fs-d-lg: clamp(2.3rem, 1.4rem + 3.2vw, 4.2rem);
+  --fs-d-xl: clamp(2.7rem, 1.3rem + 5vw, 6rem);
+  --caps: 0.16em;
+
+  /* espaço */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+  --s-8: 4.5rem;
+  --s-9: clamp(4.5rem, 3rem + 6vw, 8rem);
+  --gutter: clamp(1.25rem, 0.6rem + 2.8vw, 3.5rem);
+  --maxw: 1320px;
+  --nav-h: 76px;
+
+  /* forma */
+  --r-sm: 6px;
+  --r-md: 12px;
+  --r-lg: 22px;
+  --r-pill: 999px;
+  --shadow-1: 0 1px 2px rgba(21, 23, 58, 0.06), 0 8px 22px rgba(21, 23, 58, 0.07);
+  --shadow-2: 0 24px 60px rgba(21, 23, 58, 0.2);
+
+  /* movimento */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-ink: cubic-bezier(0.65, 0, 0.35, 1);
+  --t-fast: 180ms;
+  --t-mid: 340ms;
+  --t-slow: 680ms;
+
+  /* camadas: o canvas fixo fica entre os fundos das seções do palco e o conteúdo */
+  --z-stage: 5;
+  --z-over-stage: 6;
+  --z-band: 7;
+  --z-ui: 8;
+  --z-nav: 50;
+  --z-overlay: 100;
+  --z-fly: 120;
+
+  /* grão de papel (rasterizado uma vez) */
+  --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .12 0 0 0 0 .13 0 0 0 0 .3 0 0 0 .85 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+@media (max-width: 759px) {
+  :root { --nav-h: 64px; }
+}
